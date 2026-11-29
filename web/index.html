@@ -1,0 +1,595 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rạp phim – Đặt vé</title>
+<style>
+  :root {
+    --paper: #e9edf2; --card: #f8f9fb; --ink: #16213a; --muted: #5d6a82; --line: #c9d1de;
+    --seat: #b3202f; --seat-ink: #fff; --free: #2f7d5b; --warn: #a85f00; --vip: #b8860b;
+    --serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+    --sans: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; background: var(--paper); color: var(--ink); font: 16px/1.5 var(--sans); }
+  button, input, select { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  button:disabled { cursor: not-allowed; opacity: .55; }
+  :focus-visible { outline: 3px solid var(--seat); outline-offset: 2px; }
+  h1, h2, h3 { font-family: var(--serif); margin: 0; }
+  h2 { font-size: 1.3rem; margin-bottom: .75rem; }
+
+  .top { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; padding: .8rem clamp(1rem, 4vw, 3rem);
+         background: var(--ink); color: #fff; }
+  .top h1 { font-size: 1.5rem; margin-right: auto; }
+  .top nav { display: flex; gap: .4rem; }
+  .top nav button, .btn-ghost { background: transparent; border: 1px solid rgba(255,255,255,.4); color: #fff; border-radius: 6px; padding: .3rem .8rem; }
+  .top nav button[aria-current="page"] { background: #fff; color: var(--ink); }
+  .who { font-size: .9rem; opacity: .9; }
+
+  main { padding: 1.5rem clamp(1rem, 4vw, 3rem) 6rem; max-width: 1100px; margin: 0 auto; }
+  .btn { background: var(--ink); color: #fff; border: 0; border-radius: 6px; padding: .6rem 1.2rem; font-weight: 600; }
+  .btn.red { background: var(--seat); }
+  .btn.line { background: transparent; color: var(--ink); border: 1px solid var(--ink); }
+  .link { background: none; border: 0; color: var(--ink); text-decoration: underline; padding: 0; }
+  .muted { color: var(--muted); }
+  .empty { color: var(--muted); padding: 1rem 0; }
+  .field { display: grid; gap: .25rem; margin-bottom: .9rem; }
+  .field label { font-weight: 600; font-size: .9rem; }
+  .field input, .field select { border: 1px solid var(--line); background: #fff; border-radius: 6px; padding: .55rem .7rem; width: 100%; }
+  .err { color: #8a1420; min-height: 1.4em; margin: 0 0 .5rem; }
+
+  #toast { position: fixed; left: 50%; bottom: 1.2rem; transform: translateX(-50%); z-index: 40; max-width: min(90vw, 480px);
+           background: var(--ink); color: #fff; padding: .6rem 1rem; border-radius: 8px; box-shadow: 0 6px 20px rgba(0,0,0,.3); }
+  #toast.bad { background: #8a1420; }
+
+  /* Đăng nhập */
+  .login { max-width: 380px; margin: 3rem auto; background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 1.5rem; }
+  .login h2 { font-size: 1.6rem; }
+
+  /* Lịch chiếu */
+  .toolbar { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin-bottom: 1rem; }
+  .days { display: flex; gap: .4rem; flex-wrap: wrap; }
+  .days button { border: 1px solid var(--line); background: var(--card); border-radius: 999px; padding: .35rem .9rem; }
+  .days button[aria-pressed="true"] { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .toolbar select { margin-left: auto; border: 1px solid var(--line); background: #fff; border-radius: 6px; padding: .4rem .6rem; max-width: 100%; }
+  .film { background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: .9rem 1rem; margin-bottom: .8rem; }
+  .film h3 { font-size: 1.15rem; }
+  .film .meta { color: var(--muted); font-size: .9rem; margin-bottom: .6rem; }
+  .age { display: inline-block; min-width: 2.4em; text-align: center; font-weight: 700; font-size: .8rem; border: 1.5px solid var(--ink); border-radius: 4px; padding: 0 .3em; margin-right: .4em; }
+  .shows { display: flex; flex-wrap: wrap; gap: .5rem; }
+  .show { background: #fff; border: 1.5px solid var(--ink); border-radius: 6px; padding: .4rem .7rem; text-align: center; min-width: 6.2rem; }
+  .show:hover { background: var(--ink); color: #fff; }
+  .show .t { font: 700 1.2rem/1.1 var(--serif); display: block; }
+  .show .r, .show .a { font-size: .75rem; display: block; }
+  .show .a.low { color: var(--warn); font-weight: 600; }
+  .show .a.out { color: var(--seat); font-weight: 600; }
+  .show:hover .a, .show:hover .r { color: inherit; }
+
+  /* Sơ đồ ghế */
+  .ticket { display: grid; grid-template-columns: 1fr auto; background: var(--card); border: 1px solid var(--line); border-radius: 6px; margin: .8rem 0 1.2rem; }
+  .ticket .a { padding: .8rem 1rem; }
+  .ticket .b { border-left: 2px dashed var(--line); padding: .8rem 1rem; text-align: center; display: flex; flex-direction: column; justify-content: center; }
+  .ticket h2 { margin: 0; }
+  .layout { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 1.5rem; align-items: start; }
+  @media (max-width: 800px) { .layout { grid-template-columns: 1fr; } }
+  .screen { height: 12px; margin: 0 8% .3rem; border-radius: 50% 50% 0 0 / 100% 100% 0 0; background: linear-gradient(var(--ink), transparent); opacity: .75; }
+  .screen-cap { text-align: center; font-size: .75rem; letter-spacing: .3em; color: var(--muted); margin-bottom: 1rem; }
+  .grid { display: grid; grid-template-columns: 1.4rem repeat(5, minmax(0, 1fr)) .9rem repeat(5, minmax(0, 1fr)); gap: 6px; max-width: 520px; margin: 0 auto; align-items: center; }
+  .grid .rl { font-weight: 700; color: var(--muted); text-align: center; }
+  .seat { aspect-ratio: 1; width: 100%; max-width: 44px; justify-self: center; border: 1.5px solid var(--ink); background: #fff; border-radius: 9px 9px 3px 3px; font-size: .72rem; font-weight: 600; padding: 0; }
+  .seat.vip { border-color: var(--vip); box-shadow: inset 0 -4px 0 var(--vip); }
+  .seat:disabled { opacity: 1; cursor: default; }
+  .seat.sold:disabled, .seat.held:disabled { cursor: not-allowed; }
+  .seat:not(:disabled):hover { background: #dfe6f1; }
+  .seat.sel { background: var(--free); border-color: var(--free); color: #fff; }
+  .seat.mine { background: var(--free); border-color: var(--free); color: #fff; outline: 2px dashed var(--free); outline-offset: 2px; }
+  .seat.held { background: repeating-linear-gradient(45deg, #f3d9a6, #f3d9a6 4px, #e3bd78 4px, #e3bd78 8px); border-color: var(--warn); color: transparent; }
+  .seat.sold { background: #aeb7c6; border-color: #8b95a8; color: transparent; }
+  .legend { display: flex; flex-wrap: wrap; gap: .4rem 1rem; justify-content: center; font-size: .8rem; color: var(--muted); margin-top: 1.2rem; }
+  .legend i { display: inline-block; width: 14px; height: 14px; border: 1.5px solid var(--ink); border-radius: 5px 5px 2px 2px; vertical-align: -2px; margin-right: .3rem; background: #fff; }
+  .legend i.sel { background: var(--free); border-color: var(--free); }
+  .legend i.vip { border-color: var(--vip); box-shadow: inset 0 -3px 0 var(--vip); }
+  .legend i.held { background: #e3bd78; border-color: var(--warn); }
+  .legend i.sold { background: #aeb7c6; border-color: #8b95a8; }
+  .panel { background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 1rem; position: sticky; top: 1rem; }
+  .panel h3 { font-size: 1.1rem; margin-bottom: .5rem; }
+  .panel .row { display: flex; justify-content: space-between; gap: .5rem; margin: .25rem 0; }
+  .panel .total { font: 700 1.4rem var(--serif); }
+  .panel .btn { width: 100%; margin-top: .6rem; }
+  .count { font: 700 2rem/1 var(--serif); color: var(--seat); }
+  .ok { background: #e3f1ea; border: 1px solid var(--free); border-radius: 6px; padding: .8rem; }
+
+  /* Vé của tôi + admin */
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: .9rem 1rem; margin-bottom: .7rem; }
+  .card .head { display: flex; justify-content: space-between; gap: .5rem; flex-wrap: wrap; }
+  .badge { font-size: .8rem; font-weight: 700; padding: .1rem .55rem; border-radius: 999px; border: 1.5px solid currentColor; white-space: nowrap; }
+  .badge.good { color: var(--free); } .badge.wait { color: var(--warn); } .badge.dead { color: var(--muted); }
+  .actions { display: flex; gap: .5rem; margin-top: .6rem; flex-wrap: wrap; }
+  .actions .btn { padding: .35rem .9rem; }
+  .admin-grid { display: grid; grid-template-columns: minmax(0, 360px) minmax(0, 1fr); gap: 1.5rem; align-items: start; }
+  @media (max-width: 800px) { .admin-grid { grid-template-columns: 1fr; } }
+  table { width: 100%; border-collapse: collapse; font-size: .92rem; }
+  th, td { text-align: left; padding: .4rem .5rem; border-bottom: 1px solid var(--line); }
+  th { color: var(--muted); font-weight: 600; }
+
+  /* Chat */
+  #chat-toggle { position: fixed; right: 1.25rem; bottom: 1.25rem; z-index: 20; background: var(--seat); color: #fff; border: 0; border-radius: 999px; padding: .8rem 1.3rem; font-weight: 700; box-shadow: 0 4px 14px rgba(22,33,58,.35); }
+  #chat { position: fixed; right: 1.25rem; bottom: 4.6rem; z-index: 20; width: min(400px, calc(100vw - 2rem)); height: min(560px, calc(100vh - 6.5rem)); background: var(--card); border: 1px solid var(--ink); border-radius: 8px; display: none; flex-direction: column; overflow: hidden; box-shadow: 0 10px 30px rgba(22,33,58,.3); }
+  #chat.open { display: flex; }
+  #chat .ch { padding: .8rem 1rem; background: var(--ink); color: #fff; }
+  #chat .ch strong { font: 700 1.05rem var(--serif); }
+  #chat .ch span { display: block; font-size: .8rem; opacity: .8; }
+  #log { flex: 1; overflow-y: auto; padding: .8rem; display: flex; flex-direction: column; gap: .5rem; }
+  .bubble { max-width: 88%; padding: .55rem .8rem; border-radius: 10px; white-space: pre-wrap; overflow-wrap: anywhere; font-size: .95rem; }
+  .bubble.bot { background: #e4e9f1; align-self: flex-start; border-bottom-left-radius: 2px; }
+  .bubble.me { background: var(--seat); color: #fff; align-self: flex-end; border-bottom-right-radius: 2px; }
+  .bubble.bad { background: #f7e2e4; color: #7a1420; }
+  .chips { display: flex; flex-wrap: wrap; gap: .4rem; padding: 0 .8rem .6rem; }
+  .chips button { border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: .25rem .7rem; font-size: .82rem; }
+  #chat-form { display: flex; gap: .5rem; padding: .6rem; border-top: 1px solid var(--line); }
+  #chat-form input { flex: 1; min-width: 0; border: 1px solid var(--line); border-radius: 6px; padding: .55rem .7rem; }
+  #chat-form button { background: var(--ink); color: #fff; border: 0; border-radius: 6px; padding: 0 1rem; }
+  @media (prefers-reduced-motion: no-preference) { #chat.open { animation: rise .18s ease-out; } }
+  @keyframes rise { from { transform: translateY(8px); opacity: 0; } to { transform: none; opacity: 1; } }
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>Rạp phim</h1>
+  <nav id="nav" hidden aria-label="Điều hướng chính">
+    <button type="button" data-go="schedule">Lịch chiếu</button>
+    <button type="button" data-go="tickets" id="nav-tickets">Vé của tôi</button>
+    <button type="button" data-go="admin" id="nav-admin">Quản trị</button>
+  </nav>
+  <span class="who" id="who" hidden></span>
+  <button type="button" class="btn-ghost" id="logout" hidden>Đăng xuất</button>
+</header>
+
+<main>
+  <!-- Đăng nhập -->
+  <section id="view-login" class="view" hidden>
+    <form class="login" id="login-form">
+      <h2>Đăng nhập</h2>
+      <p class="muted">Dùng tài khoản do rạp cấp (ví dụ user1).</p>
+      <div class="field"><label for="u">Tên đăng nhập</label><input id="u" autocomplete="username" required maxlength="50"></div>
+      <div class="field"><label for="p">Mật khẩu</label><input id="p" type="password" autocomplete="current-password" required maxlength="200"></div>
+      <p class="err" id="login-err" role="alert"></p>
+      <button class="btn" type="submit" id="login-btn">Đăng nhập</button>
+    </form>
+  </section>
+
+  <!-- Lịch chiếu -->
+  <section id="view-schedule" class="view" hidden>
+    <h2>Lịch chiếu</h2>
+    <div class="toolbar">
+      <div class="days" id="days" role="group" aria-label="Chọn ngày"></div>
+      <select id="movie-filter" aria-label="Lọc theo phim"><option value="">Tất cả phim</option></select>
+    </div>
+    <div id="sched-list" aria-live="polite"></div>
+  </section>
+
+  <!-- Chọn ghế -->
+  <section id="view-seats" class="view" hidden>
+    <button type="button" class="link" id="back-sched">← Về lịch chiếu</button>
+    <div class="ticket">
+      <div class="a"><h2 id="s-title"></h2><div class="muted" id="s-sub"></div></div>
+      <div class="b"><div class="muted" style="font-size:.8rem">Giá cơ bản</div><strong id="s-price"></strong></div>
+    </div>
+    <div class="layout">
+      <div>
+        <div class="screen" aria-hidden="true"></div>
+        <div class="screen-cap" aria-hidden="true">MÀN HÌNH</div>
+        <div class="grid" id="grid" role="group" aria-label="Sơ đồ ghế"></div>
+        <div class="legend" aria-hidden="true">
+          <span><i></i>Trống</span><span><i class="vip"></i>Ghế VIP</span><span><i class="sel"></i>Ghế của bạn</span>
+          <span><i class="held"></i>Đang được giữ</span><span><i class="sold"></i>Đã bán</span>
+        </div>
+      </div>
+      <aside class="panel" id="seat-panel" aria-live="polite"></aside>
+    </div>
+  </section>
+
+  <!-- Vé của tôi -->
+  <section id="view-tickets" class="view" hidden>
+    <h2>Vé của tôi</h2>
+    <div id="tickets-list"></div>
+  </section>
+
+  <!-- Quản trị -->
+  <section id="view-admin" class="view" hidden>
+    <h2>Quản trị: tạo suất chiếu</h2>
+    <div class="admin-grid">
+      <form id="admin-form" class="card">
+        <div class="field"><label for="a-movie">Phim</label><select id="a-movie" required></select></div>
+        <div class="field"><label for="a-room">Phòng</label><select id="a-room" required></select></div>
+        <div class="field"><label for="a-start">Giờ bắt đầu</label><input id="a-start" type="datetime-local" required></div>
+        <div class="field"><label for="a-price">Giá vé cơ bản (đồng)</label><input id="a-price" type="number" min="0" max="5000000" step="1000" value="90000" required></div>
+        <p class="err" id="a-err" role="alert"></p>
+        <button class="btn red" type="submit">Tạo suất chiếu</button>
+        <p class="muted" style="font-size:.85rem">Giờ kết thúc tự tính theo thời lượng phim. Hệ thống từ chối suất bị trùng giờ trong cùng phòng.</p>
+      </form>
+      <div>
+        <h3 id="a-list-title" style="margin-bottom:.5rem">Suất chiếu 7 ngày tới của phòng</h3>
+        <div id="a-list"></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div id="toast" role="status" hidden></div>
+
+<button id="chat-toggle" type="button" aria-expanded="false" aria-controls="chat" hidden>Hỏi trợ lý</button>
+<aside id="chat" aria-label="Trợ lý rạp phim">
+  <div class="ch"><strong>Trợ lý rạp phim</strong><span>Hỏi về suất chiếu, ghế trống, phòng, chính sách</span></div>
+  <div id="log" role="log" aria-live="polite"></div>
+  <div class="chips" id="chips"></div>
+  <form id="chat-form" autocomplete="off">
+    <input id="chat-input" maxlength="500" placeholder="Nhập câu hỏi..." aria-label="Câu hỏi của bạn">
+    <button type="submit">Gửi</button>
+  </form>
+</aside>
+
+<script>
+"use strict";
+const $ = (s, r = document) => r.querySelector(s);
+const pad = (n) => String(n).padStart(2, "0");
+const money = (n) => Number(n).toLocaleString("vi-VN") + "đ";
+const WD = ["Chủ nhật", "Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy"];
+const hm = (d) => pad(d.getHours()) + ":" + pad(d.getMinutes());
+const dm = (d) => pad(d.getDate()) + "/" + pad(d.getMonth() + 1);
+const ymd = (d) => d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
+const ROOM_TYPE = { STANDARD: "Phòng thường", VIP: "Phòng VIP", IMAX: "Phòng IMAX" };
+const BSTATUS = {
+  PENDING: ["Đang giữ chỗ", "wait"], CONFIRMED: ["Đã xác nhận", "good"],
+  CANCELLED: ["Đã hủy", "dead"], EXPIRED: ["Hết hạn giữ chỗ", "dead"],
+};
+
+function el(tag, attrs = {}, ...kids) {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (v == null || v === false) continue;
+    if (k === "class") n.className = v;
+    else if (k === "text") n.textContent = v;
+    else if (k.startsWith("on")) n.addEventListener(k.slice(2), v);
+    else n.setAttribute(k, v === true ? "" : v);
+  }
+  for (const kid of kids.flat()) if (kid != null) n.append(kid);
+  return n;
+}
+
+class ApiError extends Error { constructor(status, msg) { super(msg); this.status = status; } }
+async function api(path, { method = "GET", body, quiet = false } = {}) {
+  const res = await fetch(path, {
+    method, credentials: "same-origin",
+    headers: body ? { "Content-Type": "application/json" } : {},
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  let data = null;
+  try { data = await res.json(); } catch { /* không có nội dung JSON */ }
+  if (!res.ok) {
+    let msg = data && typeof data.detail === "string" ? data.detail : "Có lỗi xảy ra, vui lòng thử lại";
+    if (res.status === 401 && !quiet && path !== "/api/login") { onLoggedOut(); msg = "Phiên đăng nhập đã hết hạn"; }
+    throw new ApiError(res.status, msg);
+  }
+  return data;
+}
+let toastTimer;
+function toast(msg, bad = false) {
+  const t = $("#toast"); t.textContent = msg; t.className = bad ? "bad" : ""; t.hidden = false;
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, 4500);
+}
+
+/* ------------------------------------------------------------ trạng thái */
+const state = { done: null, me: null, day: ymd(new Date()), rows: [], seat: null, selected: new Set(), deadline: null, tick: null, poll: null, busy: false };
+
+function show(name) {
+  clearInterval(state.tick); clearInterval(state.poll); state.tick = state.poll = null;
+  document.querySelectorAll(".view").forEach((v) => { v.hidden = v.id !== "view-" + name; });
+  document.querySelectorAll("#nav button").forEach((b) => {
+    if (b.dataset.go === name || (name === "seats" && b.dataset.go === "schedule")) b.setAttribute("aria-current", "page");
+    else b.removeAttribute("aria-current");
+  });
+}
+function enterApp() {
+  const admin = state.me.role === "ADMIN";
+  $("#nav").hidden = false; $("#logout").hidden = false; $("#who").hidden = false;
+  $("#who").textContent = state.me.full_name + " (" + state.me.username + ")";
+  $("#nav-tickets").hidden = admin; $("#nav-admin").hidden = !admin;
+  $("#chat-toggle").hidden = false;
+  goSchedule();
+}
+function onLoggedOut() {
+  state.me = null; state.selected.clear();
+  ["#nav", "#logout", "#who", "#chat-toggle"].forEach((s) => { $(s).hidden = true; });
+  $("#chat").classList.remove("open"); $("#log").textContent = ""; $("#chips").textContent = ""; chatHistory.length = 0;
+  show("login");
+}
+
+/* -------------------------------------------------------------- đăng nhập */
+$("#login-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const btn = $("#login-btn"); btn.disabled = true; $("#login-err").textContent = "";
+  try {
+    state.me = await api("/api/login", { method: "POST", body: { username: $("#u").value.trim(), password: $("#p").value } });
+    $("#p").value = ""; enterApp();
+  } catch (err) { $("#login-err").textContent = err.message; }
+  btn.disabled = false;
+});
+$("#logout").addEventListener("click", async () => {
+  try { await api("/api/logout", { method: "POST", quiet: true }); } catch { /* bỏ qua */ }
+  onLoggedOut();
+});
+document.querySelectorAll("#nav button").forEach((b) => b.addEventListener("click", () => {
+  ({ schedule: goSchedule, tickets: goTickets, admin: goAdmin })[b.dataset.go]();
+}));
+
+/* -------------------------------------------------------------- lịch chiếu */
+function renderDays() {
+  const box = $("#days"); box.textContent = "";
+  for (let i = 0; i < 7; i++) {
+    const d = new Date(); d.setDate(d.getDate() + i);
+    const label = i === 0 ? "Hôm nay" : i === 1 ? "Ngày mai" : WD[d.getDay()] + " " + dm(d);
+    box.append(el("button", { type: "button", text: label, "aria-pressed": String(ymd(d) === state.day),
+      onclick: () => { state.day = ymd(d); renderDays(); loadDay(); } }));
+  }
+}
+async function goSchedule() { show("schedule"); renderDays(); await loadDay(); }
+async function loadDay() {
+  const box = $("#sched-list"); box.textContent = "Đang tải...";
+  try {
+    state.rows = await api("/api/screenings?day=" + state.day + "&limit=300");
+    const sel = $("#movie-filter"), keep = sel.value;
+    const films = [...new Map(state.rows.map((r) => [r.MovieID, r.Title])).entries()].sort((a, b) => a[1].localeCompare(b[1], "vi"));
+    sel.textContent = ""; sel.append(el("option", { value: "", text: "Tất cả phim" }));
+    films.forEach(([id, title]) => sel.append(el("option", { value: String(id), text: title })));
+    sel.value = films.some(([id]) => String(id) === keep) ? keep : "";
+    renderScreenings();
+  } catch (err) { box.textContent = err.message; }
+}
+$("#movie-filter").addEventListener("change", renderScreenings);
+function renderScreenings() {
+  const box = $("#sched-list"), filter = $("#movie-filter").value; box.textContent = "";
+  const rows = state.rows.filter((r) => !filter || String(r.MovieID) === filter);
+  if (!rows.length) { box.append(el("p", { class: "empty", text: "Không có suất chiếu nào trong ngày này." })); return; }
+  const byMovie = new Map();
+  for (const r of rows) { if (!byMovie.has(r.Title)) byMovie.set(r.Title, []); byMovie.get(r.Title).push(r); }
+  for (const [title, list] of [...byMovie.entries()].sort((a, b) => a[0].localeCompare(b[0], "vi"))) {
+    const shows = el("div", { class: "shows" });
+    for (const r of list) {
+      const left = Number(r.AvailableSeats);
+      shows.append(el("button", { type: "button", class: "show", onclick: () => openSeats(r.ScreeningID) },
+        el("span", { class: "t", text: hm(new Date(r.StartTime)) }),
+        el("span", { class: "r", text: r.RoomName + " · " + (ROOM_TYPE[r.RoomType] || r.RoomType) }),
+        el("span", { class: "a" + (left <= 0 ? " out" : left <= 10 ? " low" : ""), text: left <= 0 ? "Hết vé" : "Còn " + left + " ghế" }),
+        el("span", { class: "r", text: money(r.BasePrice) })));
+    }
+    box.append(el("article", { class: "film" }, el("h3", { text: title }), el("div", { class: "meta", text: list.length + " suất" }), shows));
+  }
+}
+
+/* ---------------------------------------------------------------- chọn ghế */
+const MAX_SEATS = 8;
+async function openSeats(id) {
+  state.seat = { id, data: null }; state.selected.clear(); state.done = null; show("seats");
+  $("#grid").textContent = "Đang tải..."; $("#seat-panel").textContent = "";
+  await refreshSeats(true);
+  state.poll = setInterval(() => refreshSeats(false), 8000);
+}
+async function refreshSeats(first) {
+  if (state.busy || !state.seat) return;
+  try {
+    const data = await api("/api/screenings/" + state.seat.id + "/seats");
+    state.seat.data = data;
+    // ghế đang chọn mà vừa bị người khác lấy thì bỏ ra
+    const free = new Set(data.seats.filter((s) => s.State === "FREE").map((s) => s.SeatID));
+    const lost = [...state.selected].filter((sid) => !free.has(sid));
+    lost.forEach((sid) => state.selected.delete(sid));
+    if (lost.length && !first) toast("Có ghế vừa được người khác chọn, bạn hãy chọn ghế khác.", true);
+    setDeadline(data.pending ? data.pending.seconds_left : null);
+    renderSeats();
+  } catch (err) { if (first) $("#grid").textContent = err.message; }
+}
+function setDeadline(sec) {
+  clearInterval(state.tick); state.tick = null;
+  state.deadline = sec != null && sec > 0 ? Date.now() + sec * 1000 : null;
+  if (state.deadline) state.tick = setInterval(updateCountdown, 1000);
+}
+function updateCountdown() {
+  const out = $("#countdown"); if (!out || !state.deadline) return;
+  const left = Math.max(0, Math.round((state.deadline - Date.now()) / 1000));
+  out.textContent = pad(Math.floor(left / 60)) + ":" + pad(left % 60);
+  if (left <= 0) { setDeadline(null); toast("Đã hết thời gian giữ chỗ.", true); refreshSeats(false); }
+}
+function renderSeats() {
+  const { screening: sc, seats, mine, pending } = state.seat.data;
+  const start = new Date(sc.StartTime), isCustomer = state.me.role === "CUSTOMER", mineSet = new Set(mine);
+  $("#s-title").textContent = sc.Title;
+  $("#s-sub").textContent = WD[start.getDay()] + " " + dm(start) + " · " + hm(start) + " · " + sc.RoomName + " (" + (ROOM_TYPE[sc.RoomType] || sc.RoomType) + ")";
+  $("#s-price").textContent = money(sc.BasePrice);
+
+  const grid = $("#grid"); grid.textContent = "";
+  const rows = new Map();
+  for (const s of seats) { if (!rows.has(s.RowLabel)) rows.set(s.RowLabel, []); rows.get(s.RowLabel).push(s); }
+  for (const [label, list] of rows) {
+    grid.append(el("div", { class: "rl", text: label }));
+    list.forEach((s, i) => {
+      if (i === 5) grid.append(el("div"));
+      const isMine = mineSet.has(s.SeatID), sel = state.selected.has(s.SeatID);
+      const cls = ["seat", s.SeatType === "VIP" ? "vip" : "", isMine ? "mine" : sel ? "sel" : s.State === "SOLD" ? "sold" : s.State === "HELD" ? "held" : ""].join(" ").trim();
+      const name = label + s.SeatNumber;
+      const status = isMine ? "ghế bạn đang giữ" : sel ? "đang chọn" : s.State === "SOLD" ? "đã bán" : s.State === "HELD" ? "đang được giữ" : "trống";
+      const canPick = isCustomer && !pending && !isMine && s.State === "FREE";
+      grid.append(el("button", { type: "button", class: cls, text: String(s.SeatNumber), disabled: !canPick && !sel,
+        "aria-label": "Ghế " + name + (s.SeatType === "VIP" ? " VIP" : "") + ", " + status, "aria-pressed": canPick ? String(sel) : null,
+        onclick: () => toggleSeat(s.SeatID) }));
+    });
+  }
+  renderPanel(sc, seats, mineSet, pending, isCustomer);
+}
+function toggleSeat(id) {
+  if (state.seat.data.pending) return;
+  if (state.selected.has(id)) state.selected.delete(id);
+  else if (state.selected.size >= MAX_SEATS) { toast("Mỗi đơn tối đa " + MAX_SEATS + " ghế.", true); return; }
+  else state.selected.add(id);
+  renderSeats();
+}
+function seatName(seats, id) { const s = seats.find((x) => x.SeatID === id); return s ? s.RowLabel + s.SeatNumber : "?"; }
+function renderPanel(sc, seats, mineSet, pending, isCustomer) {
+  const p = $("#seat-panel"); p.textContent = "";
+  if (!isCustomer) { p.append(el("h3", { text: "Chế độ xem" }), el("p", { class: "muted", text: "Tài khoản quản trị chỉ xem sơ đồ ghế, không đặt vé." }),
+    el("p", { text: "Còn " + sc.AvailableSeats + "/" + sc.TotalSeats + " ghế." })); return; }
+  if (state.done) {
+    p.append(el("div", { class: "ok" }, el("h3", { text: "Đặt vé thành công" }),
+      el("p", { text: "Mã đơn #" + state.done.BookingID + " · ghế " + state.done.Seats }),
+      el("p", { text: "Tổng: " + money(state.done.TotalAmount) })),
+      el("button", { type: "button", class: "btn", text: "Xem vé của tôi", onclick: goTickets }),
+      el("button", { type: "button", class: "btn line", text: "Đặt thêm vé khác", onclick: () => { state.done = null; renderSeats(); } }));
+    return;
+  }
+  if (pending) {
+    const names = [...mineSet].map((id) => seatName(seats, id)).sort().join(", ");
+    p.append(el("h3", { text: "Đang giữ chỗ" }),
+      el("div", { class: "row" }, el("span", { text: "Ghế" }), el("strong", { text: names })),
+      el("div", { class: "row" }, el("span", { text: "Tổng tiền" }), el("span", { class: "total", text: money(Number(sc.BasePrice) * mineSet.size) })),
+      el("div", { class: "row" }, el("span", { text: "Còn lại" }), el("span", { class: "count", id: "countdown", text: "--:--" })),
+      el("button", { type: "button", class: "btn red", text: "Thanh toán (giả lập)", onclick: () => pay(pending.booking_id) }),
+      el("button", { type: "button", class: "btn line", text: "Hủy giữ chỗ", onclick: () => cancelHold(pending.booking_id) }),
+      el("p", { class: "muted", style: "font-size:.8rem", text: "Chưa có cổng thanh toán thật: bấm thanh toán là thành công." }));
+    updateCountdown(); return;
+  }
+  const picked = [...state.selected].map((id) => seatName(seats, id)).sort();
+  p.append(el("h3", { text: "Ghế đã chọn" }),
+    el("p", { text: picked.length ? picked.join(", ") : "Bấm vào ghế trống để chọn (tối đa " + MAX_SEATS + " ghế)." }),
+    el("div", { class: "row" }, el("span", { text: picked.length + " vé" }), el("span", { class: "total", text: money(Number(sc.BasePrice) * picked.length) })),
+    el("button", { type: "button", class: "btn red", text: "Giữ chỗ & thanh toán", disabled: !picked.length, onclick: hold }),
+    el("p", { class: "muted", style: "font-size:.8rem", text: "Ghế được giữ 10 phút kể từ lúc bạn bấm nút trên." }));
+}
+async function withBusy(fn) {
+  state.busy = true;
+  try { await fn(); } catch (err) { toast(err.message, true); } finally { state.busy = false; }
+}
+async function hold() {
+  await withBusy(async () => {
+    await api("/api/screenings/" + state.seat.id + "/hold", { method: "POST", body: { seat_ids: [...state.selected] } });
+    state.selected.clear();
+  });
+  await refreshSeats(false);
+}
+async function pay(bookingId) {
+  await withBusy(async () => {
+    state.done = await api("/api/bookings/" + bookingId + "/pay", { method: "POST" });
+    setDeadline(null);
+  });
+  await refreshSeats(false);
+}
+async function cancelHold(bookingId) {
+  await withBusy(async () => { await api("/api/bookings/" + bookingId + "/cancel", { method: "POST" }); toast("Đã hủy giữ chỗ."); });
+  await refreshSeats(false);
+}
+$("#back-sched").addEventListener("click", goSchedule);
+
+/* -------------------------------------------------------------- vé của tôi */
+async function goTickets() {
+  show("tickets"); const box = $("#tickets-list"); box.textContent = "Đang tải...";
+  try {
+    const rows = await api("/api/my/bookings"); box.textContent = "";
+    if (!rows.length) { box.append(el("p", { class: "empty", text: "Bạn chưa có đơn đặt vé nào." })); return; }
+    for (const b of rows) {
+      const expired = b.BookingStatus === "PENDING" && b.SecondsLeft != null && b.SecondsLeft <= 0;
+      const [label, kind] = expired ? BSTATUS.EXPIRED : (BSTATUS[b.BookingStatus] || [b.BookingStatus, "dead"]);
+      const start = new Date(b.StartTime), actions = el("div", { class: "actions" });
+      if (b.BookingStatus === "PENDING" && !expired) {
+        actions.append(el("button", { type: "button", class: "btn red", text: "Tiếp tục thanh toán", onclick: () => openSeats(b.ScreeningID) }),
+          el("button", { type: "button", class: "btn line", text: "Hủy giữ chỗ", onclick: async () => {
+            await withBusy(async () => { await api("/api/bookings/" + b.BookingID + "/cancel", { method: "POST" }); toast("Đã hủy giữ chỗ."); });
+            goTickets(); } }));
+      }
+      box.append(el("article", { class: "card" },
+        el("div", { class: "head" }, el("h3", { text: b.Title }), el("span", { class: "badge " + kind, text: label })),
+        el("div", { text: WD[start.getDay()] + " " + dm(start) + " · " + hm(start) + " · " + b.RoomName }),
+        el("div", { text: "Ghế " + b.Seats + " · " + money(b.TotalAmount) }),
+        el("div", { class: "muted", text: "Mã đơn #" + b.BookingID }), actions));
+    }
+  } catch (err) { box.textContent = err.message; }
+}
+
+/* ------------------------------------------------------------------- admin */
+async function goAdmin() {
+  show("admin");
+  try {
+    const [now, soon, rooms] = await Promise.all([api("/api/movies?status=NOW_SHOWING"), api("/api/movies?status=COMING_SOON"), api("/api/rooms")]);
+    const ms = $("#a-movie"), rs = $("#a-room"), keepM = ms.value, keepR = rs.value;
+    ms.textContent = ""; rs.textContent = "";
+    [...now, ...soon].forEach((m) => ms.append(el("option", { value: String(m.MovieID), text: m.Title + " (" + m.DurationMinutes + " phút)" })));
+    rooms.filter((r) => r.Status === "ACTIVE").forEach((r) => rs.append(el("option", { value: r.RoomName, text: r.RoomName + " · " + (ROOM_TYPE[r.RoomType] || r.RoomType) })));
+    if (keepM) ms.value = keepM; if (keepR) rs.value = keepR;
+    const t = new Date(Date.now() + 3600e3); t.setMinutes(0, 0, 0);
+    if (!$("#a-start").value) $("#a-start").value = ymd(t) + "T" + hm(t);
+    $("#a-start").min = ymd(new Date()) + "T00:00";
+    await loadRoomList();
+  } catch (err) { toast(err.message, true); }
+}
+async function loadRoomList() {
+  const room = $("#a-room").value, box = $("#a-list"); box.textContent = "";
+  if (!room) return;
+  $("#a-list-title").textContent = "Suất chiếu 7 ngày tới của phòng " + room;
+  try {
+    const rows = await api("/api/screenings?room=" + encodeURIComponent(room) + "&days=7&limit=100");
+    if (!rows.length) { box.append(el("p", { class: "empty", text: "Phòng này chưa có suất chiếu nào." })); return; }
+    const body = el("tbody");
+    rows.forEach((r) => { const s = new Date(r.StartTime), e = new Date(r.EndTime);
+      body.append(el("tr", {}, el("td", { text: WD[s.getDay()] + " " + dm(s) }), el("td", { text: hm(s) + "–" + hm(e) }), el("td", { text: r.Title }), el("td", { text: money(r.BasePrice) }))); });
+    box.append(el("div", { style: "overflow-x:auto" }, el("table", {}, el("thead", {}, el("tr", {}, ...["Ngày", "Giờ", "Phim", "Giá"].map((h) => el("th", { text: h })))), body)));
+  } catch (err) { box.textContent = err.message; }
+}
+$("#a-room").addEventListener("change", loadRoomList);
+$("#admin-form").addEventListener("submit", async (e) => {
+  e.preventDefault(); $("#a-err").textContent = "";
+  const btn = e.submitter; if (btn) btn.disabled = true;
+  try {
+    const r = await api("/api/admin/screenings", { method: "POST", body: {
+      movie_id: Number($("#a-movie").value), room_name: $("#a-room").value,
+      start_time: $("#a-start").value, base_price: Number($("#a-price").value) } });
+    toast("Đã tạo suất " + r.Title + " lúc " + hm(new Date(r.StartTime)) + " tại " + r.RoomName);
+    await loadRoomList();
+  } catch (err) { $("#a-err").textContent = err.message; }
+  if (btn) btn.disabled = false;
+});
+
+/* -------------------------------------------------------------------- chat */
+const chatHistory = [];
+function bubble(text, cls) { const b = el("div", { class: "bubble " + cls, text }); $("#log").append(b); $("#log").scrollTop = $("#log").scrollHeight; return b; }
+function openChat(open) {
+  $("#chat").classList.toggle("open", open); $("#chat-toggle").setAttribute("aria-expanded", String(open));
+  if (open) { $("#chat-input").focus(); if (!$("#log").children.length) greet(); }
+}
+function greet() {
+  bubble("Xin chào! Bạn có thể hỏi mình về phim đang chiếu, suất chiếu, số ghế còn trống, phòng chiếu, đơn đặt vé của bạn hoặc chính sách của rạp.", "bot");
+  for (const q of ["Hôm nay có phim gì?", "Ngày mai còn ghế phim Vương Quốc Mây không?", "Đơn của tôi đâu?", "Chính sách hủy vé thế nào?"])
+    $("#chips").append(el("button", { type: "button", text: q, onclick: () => { $("#chips").textContent = ""; sendChat(q); } }));
+}
+async function sendChat(text) {
+  text = text.trim(); if (!text) return;
+  bubble(text, "me"); const btn = $("#chat-form button"); btn.disabled = true;
+  const wait = bubble("Đang trả lời...", "bot");
+  try {
+    const res = await api("/api/chat", { method: "POST", body: { message: text, history: chatHistory.slice(-6) } });
+    wait.textContent = res.answer;
+    chatHistory.push({ role: "user", content: text }, { role: "assistant", content: res.answer.slice(0, 500) });
+  } catch (err) { wait.textContent = err.message; wait.classList.add("bad"); }
+  btn.disabled = false; $("#log").scrollTop = $("#log").scrollHeight;
+}
+$("#chat-toggle").addEventListener("click", () => openChat(!$("#chat").classList.contains("open")));
+$("#chat-form").addEventListener("submit", (e) => { e.preventDefault(); const i = $("#chat-input"); const v = i.value; i.value = ""; $("#chips").textContent = ""; sendChat(v); });
+
+/* ------------------------------------------------------------------ khởi động */
+(async () => {
+  try { state.me = await api("/api/me", { quiet: true }); enterApp(); }
+  catch { show("login"); $("#u").focus(); }
+})();
+</script>
+</body>
+</html>

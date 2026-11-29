@@ -1,0 +1,7 @@
+# Tạo model với context ngắn (4096) cho GPU 6 GB:
+#   ollama pull qwen3:4b
+#   ollama create cinema-bot -f Modelfile
+FROM qwen3:4b
+PARAMETER num_ctx 4096
+PARAMETER temperature 0.1
+PARAMETER top_p 0.9
